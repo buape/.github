@@ -92,6 +92,7 @@ jobs:
 
       - name: Alert on dead state / flips
         env:
+          GH_TOKEN: ${{ secrets.GUARD_TOKEN }}
           PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
           PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
         run: |
