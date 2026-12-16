@@ -23,6 +23,7 @@ env:
   INCLUDED_USD: "12" # org Free plan included compute usage, USD/month
   THRESHOLD_PCT: "80" # flip to self-hosted at this % of included usage
   HOSTED_RUNSON: '["ubuntu-latest"]'
+  HOSTED_RUNSON_2404: '["ubuntu-24.04"]'
   FALLBACK_RUNSON: '["self-hosted","linux"]'
   FALLBACK_LABEL: linux
 
@@ -89,6 +90,19 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
           echo "[runner-guard] RUNS_ON: ${prev:-<unset>} -> $target" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          # Pinned-image twin: same decision, keeps ubuntu-24.04 when hosted.
+          prev2=$(gh api "orgs/$ORG/actions/variables/RUNS_ON_2404" --jq '.value' 2>/dev/null) || prev2=""
+          if [[ "$target" == *self-hosted* ]]; then target2="$FALLBACK_RUNSON"; else target2="$HOSTED_RUNSON_2404"; fi
+          if [ "$prev2" != "$target2" ]; then
+            if [ -n "$prev2" ]; then
+              gh api -X PATCH "orgs/$ORG/actions/variables/RUNS_ON_2404" -f value="$target2" >/dev/null
+            else
+              gh api -X POST "orgs/$ORG/actions/variables" -f name=RUNS_ON_2404 -f value="$target2" -F visibility=private >/dev/null
+            fi
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "[runner-guard] RUNS_ON_2404: ${prev2:-<unset>} -> $target2" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Alert on dead state / flips
         env:
