@@ -21,7 +21,7 @@ concurrency:
 env:
   ORG: buape
   INCLUDED_USD: "12" # org Free plan included compute usage, USD/month
-  THRESHOLD_PCT: "85" # flip to self-hosted at this % of included usage
+  THRESHOLD_PCT: "80" # flip to self-hosted at this % of included usage
   HOSTED_RUNSON: '["ubuntu-latest"]'
   FALLBACK_RUNSON: '["self-hosted","linux"]'
   FALLBACK_LABEL: linux
