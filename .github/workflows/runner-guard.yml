@@ -78,6 +78,32 @@ jobs:
         run: |
           set -euo pipefail
           target='${{ steps.decide.outputs.runson }}'
+          if [[ "$target" == *self-hosted* ]]; then target2="$FALLBACK_RUNSON"; else target2="$HOSTED_RUNSON_2404"; fi
+          changed=false
+
+          # Per-repo variables: GitHub Free private repos cannot read org-level
+          # variables, so the routing vars are upserted per repository. The repo
+          # list is always fetched fresh — nothing hardcoded.
+          repos=$(gh api "orgs/$ORG/repos" --paginate \
+            --jq '[.[] | select(.private and (.archived | not) and .name != ".github") | .name]')
+          count=$(echo "$repos" | jq 'length')
+          echo "[runner-guard] syncing vars to $count private repos" | tee -a "$GITHUB_STEP_SUMMARY"
+          for reponame in $(echo "$repos" | jq -r '.[]'); do
+            for pair in "RUNS_ON|$target" "RUNS_ON_2404|$target2"; do
+              vname="${pair%%|*}"; vval="${pair#*|}"
+              if ! gh api -X POST "repos/$ORG/$reponame/actions/variables" \
+                   -f name="$vname" -f value="$vval" >/dev/null 2>&1; then
+                gh api -X PATCH "repos/$ORG/$reponame/actions/variables/$vname" \
+                   -f value="$vval" >/dev/null
+              fi
+            done
+            prev=$(gh api "repos/$ORG/$reponame/actions/variables/RUNS_ON" --jq '.value' 2>/dev/null) || prev=""
+            [ "$prev" = "$target" ] || changed=true
+          done
+          echo "[runner-guard] repo vars synced: RUNS_ON=$target RUNS_ON_2404=$target2 ($count repos)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          # Org-level twins stay in sync too (they become readable by private
+          # repos if the org ever upgrades off Free).
           prev=$(gh api "orgs/$ORG/actions/variables/RUNS_ON" --jq '.value' 2>/dev/null) || prev=""
           if [ "$prev" != "$target" ]; then
             if [ -n "$prev" ]; then
@@ -85,24 +111,21 @@ jobs:
             else
               gh api -X POST "orgs/$ORG/actions/variables" -f name=RUNS_ON -f value="$target" -F visibility=private >/dev/null
             fi
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
+            changed=true
           fi
           echo "[runner-guard] RUNS_ON: ${prev:-<unset>} -> $target" | tee -a "$GITHUB_STEP_SUMMARY"
 
-          # Pinned-image twin: same decision, keeps ubuntu-24.04 when hosted.
           prev2=$(gh api "orgs/$ORG/actions/variables/RUNS_ON_2404" --jq '.value' 2>/dev/null) || prev2=""
-          if [[ "$target" == *self-hosted* ]]; then target2="$FALLBACK_RUNSON"; else target2="$HOSTED_RUNSON_2404"; fi
           if [ "$prev2" != "$target2" ]; then
             if [ -n "$prev2" ]; then
               gh api -X PATCH "orgs/$ORG/actions/variables/RUNS_ON_2404" -f value="$target2" >/dev/null
             else
               gh api -X POST "orgs/$ORG/actions/variables" -f name=RUNS_ON_2404 -f value="$target2" -F visibility=private >/dev/null
             fi
-            echo "changed=true" >> "$GITHUB_OUTPUT"
+            changed=true
           fi
           echo "[runner-guard] RUNS_ON_2404: ${prev2:-<unset>} -> $target2" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
 
       - name: Alert on dead state / flips
         env:
