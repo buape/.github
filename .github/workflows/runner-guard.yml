@@ -66,7 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           online=$(gh api "orgs/$ORG/actions/runners" \
-            --jq '[.runners[] | select(.status == "online" and any(.labels[]; .name == "'"$FALLBACK_LABEL"'"))] | length')
+            --jq '[.runners[] | select(.status == "online" and any(.labels[]; (.name | ascii_downcase) == "'"$FALLBACK_LABEL"'"))] | length')
           echo "online=$online" >> "$GITHUB_OUTPUT"
           echo "[runner-guard] online '$FALLBACK_LABEL' runners: $online" | tee -a "$GITHUB_STEP_SUMMARY"
 
