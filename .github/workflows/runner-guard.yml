@@ -82,7 +82,7 @@ jobs:
             if [ -n "$prev" ]; then
               gh api -X PATCH "orgs/$ORG/actions/variables/RUNS_ON" -f value="$target" >/dev/null
             else
-              gh api -X POST "orgs/$ORG/actions/variables" -f name=RUNS_ON -f value="$target" >/dev/null
+              gh api -X POST "orgs/$ORG/actions/variables" -f name=RUNS_ON -f value="$target" -F visibility=private >/dev/null
             fi
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
@@ -114,7 +114,7 @@ jobs:
             flip_note="(state changed from ${prev:-<unset>})"
           fi
 
-          gh api -X POST "orgs/$ORG/actions/variables" -f name=RUNNER_GUARD_STATE -f value="$state" >/dev/null 2>&1 || \
+          gh api -X POST "orgs/$ORG/actions/variables" -f name=RUNNER_GUARD_STATE -f value="$state" -F visibility=private >/dev/null 2>&1 || \
             gh api -X PATCH "orgs/$ORG/actions/variables/RUNNER_GUARD_STATE" -f value="$state" >/dev/null
 
           if [ "$dead" = "1" ] && [ "$prev" != "dead" ]; then
