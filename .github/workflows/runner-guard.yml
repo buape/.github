@@ -1,0 +1,140 @@
+name: runner-guard
+
+# Org-wide Actions runner routing for the buape org.
+#
+# Jobs across the org consume `runs-on: ${{ fromJSON(vars.RUNS_ON || '["ubuntu-latest"]') }}`.
+# This workflow is the ONLY place that decides RUNS_ON:
+#   - under the spend threshold -> GitHub-hosted (includes included monthly usage)
+#   - over the threshold (or billing API error -> fail-safe) -> self-hosted
+# Pushover ping when the fallback is active but no fallback-label runner is online
+# (CI-dead state: hosted is blocked and no self-hosted runner can take jobs).
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: runner-guard
+  cancel-in-progress: true
+
+env:
+  ORG: buape
+  INCLUDED_USD: "12" # org Free plan included compute usage, USD/month
+  THRESHOLD_PCT: "85" # flip to self-hosted at this % of included usage
+  HOSTED_RUNSON: '["ubuntu-latest"]'
+  FALLBACK_RUNSON: '["self-hosted","linux"]'
+  FALLBACK_LABEL: linux
+
+jobs:
+  guard:
+    # Blacksmith bills separately from GitHub Actions, so this check runs even
+    # when hosted minutes are exhausted and regardless of self-hosted runners.
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - name: Decide RUNS_ON
+        id: decide
+        env:
+          GH_TOKEN: ${{ secrets.GUARD_TOKEN }}
+        run: |
+          set -euo pipefail
+          threshold=$(awk "BEGIN { printf \"%.2f\", $INCLUDED_USD * $THRESHOLD_PCT / 100 }")
+
+          usage=$(gh api "organizations/$ORG/settings/billing/usage/summary?product=actions" \
+            --jq '[.usageItems[] | select(.unitType == "minutes") | .netAmount] | add // 0' 2>/dev/null) \
+            || usage=""
+
+          if [ -z "$usage" ]; then
+            echo "[runner-guard] billing read failed -> fail-safe to self-hosted" | tee -a "$GITHUB_STEP_SUMMARY"
+            printf 'runson=%s\nreason=billing_api_error (fail-safe)\n' "$FALLBACK_RUNSON" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          over=$(awk -v u="$usage" -v t="$threshold" 'BEGIN { print (u >= t) ? 1 : 0 }')
+          printf '[runner-guard] netActionsSpend=%s threshold=%s included=%s\n' "$usage" "$threshold" "$INCLUDED_USD" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$over" = "1" ]; then
+            printf 'runson=%s\nreason=over_threshold (used=%s of %s)\n' "$FALLBACK_RUNSON" "$usage" "$INCLUDED_USD" >> "$GITHUB_OUTPUT"
+          else
+            printf 'runson=%s\nreason=under_threshold (used=%s of %s)\n' "$HOSTED_RUNSON" "$usage" "$INCLUDED_USD" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check fallback runners online
+        id: runners
+        env:
+          GH_TOKEN: ${{ secrets.GUARD_TOKEN }}
+        run: |
+          set -euo pipefail
+          online=$(gh api "orgs/$ORG/actions/runners" \
+            --jq '[.runners[] | select(.status == "online" and any(.labels[]; .name == "'"$FALLBACK_LABEL"'"))] | length')
+          echo "online=$online" >> "$GITHUB_OUTPUT"
+          echo "[runner-guard] online '$FALLBACK_LABEL' runners: $online" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply RUNS_ON
+        id: apply
+        env:
+          GH_TOKEN: ${{ secrets.GUARD_TOKEN }}
+        run: |
+          set -euo pipefail
+          target='${{ steps.decide.outputs.runson }}'
+          prev=$(gh api "orgs/$ORG/actions/variables/RUNS_ON" --jq '.value' 2>/dev/null) || prev=""
+          if [ "$prev" != "$target" ]; then
+            if [ -n "$prev" ]; then
+              gh api -X PATCH "orgs/$ORG/actions/variables/RUNS_ON" -f value="$target" >/dev/null
+            else
+              gh api -X POST "orgs/$ORG/actions/variables" -f name=RUNS_ON -f value="$target" >/dev/null
+            fi
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "[runner-guard] RUNS_ON: ${prev:-<unset>} -> $target" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Alert on dead state / flips
+        env:
+          PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
+          PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
+        run: |
+          set -euo pipefail
+          over='${{ steps.decide.outputs.reason }}'
+          online=${{ steps.runners.outputs.online }}
+          changed='${{ steps.apply.outputs.changed }}'
+          target='${{ steps.decide.outputs.runson }}'
+
+          dead=0
+          if [[ "$target" == *self-hosted* && "${online:-0}" -eq 0 ]]; then
+            dead=1
+          fi
+
+          prev=$(gh api "orgs/$ORG/actions/variables/RUNNER_GUARD_STATE" --jq '.value' 2>/dev/null) || prev=""
+          state="live"
+          [ "$dead" = "1" ] && state="dead"
+          flip_note=""
+          if [ "$prev" != "$state" ] && [ "$dead" = "1" ]; then
+            flip_note="(state changed from ${prev:-<unset>})"
+          fi
+
+          gh api -X POST "orgs/$ORG/actions/variables" -f name=RUNNER_GUARD_STATE -f value="$state" >/dev/null 2>&1 || \
+            gh api -X PATCH "orgs/$ORG/actions/variables/RUNNER_GUARD_STATE" -f value="$state" >/dev/null
+
+          if [ "$dead" = "1" ] && [ "$prev" != "dead" ]; then
+            curl -s -o /dev/null --fail-with-body https://api.pushover.net/1/messages.json \
+              --data-urlencode "token=$PUSHOVER_TOKEN" \
+              --data-urlencode "user=$PUSHOVER_USER" \
+              --data-urlencode "title=CI dead (buape)" \
+              --data-urlencode "priority=1" \
+              --data-urlencode "message=Minutes exhausted and no online '$FALLBACK_LABEL' runner. Self-hosted jobs are queued. $flip_note"
+          elif [ "$dead" = "1" ] && [ "$prev" = "dead" ]; then
+            curl -s -o /dev/null --fail-with-body https://api.pushover.net/1/messages.json \
+              --data-urlencode "token=$PUSHOVER_TOKEN" \
+              --data-urlencode "user=$PUSHOVER_USER" \
+              --data-urlencode "title=CI still dead (buape)" \
+              --data-urlencode "priority=-1" \
+              --data-urlencode "message=No online '$FALLBACK_LABEL' runners (count=$online, last check $(date -u +%H:%M UTC))."
+          elif [ "$changed" = "true" ]; then
+            curl -s -o /dev/null --fail-with-body https://api.pushover.net/1/messages.json \
+              --data-urlencode "token=$PUSHOVER_TOKEN" \
+              --data-urlencode "user=$PUSHOVER_USER" \
+              --data-urlencode "title=Runner routing changed (buape)" \
+              --data-urlencode "message=RUNS_ON -> $target ($over)"
+          fi
