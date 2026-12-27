@@ -1,10 +1,10 @@
 ## Checks
 
-- I tested this on (select only applicable services): <!-- Agents: You may only check "API by using local CURL commands" and/or "Automated checks only (typechecks/tests), no manual testing" based on your own work. Discord bot, Website, and Activity checks require human testing. -->
+- I tested this on (select only applicable services): <!-- Agents: You may only check "API by using local cURL commands" and/or "Automated checks only (typechecks/tests), no manual testing" based on your own work. Discord bot, Website, and Activity checks require human testing. -->
   - [ ] Discord bot by manually triggering commands/events
   - [ ] Website by opening in browsers on both mobile and desktop
   - [ ] Activity / app channel within Discord
-  - [ ] API by using local CURL commands
+  - [ ] API by using local cURL commands
   - [ ] Automated checks only (typechecks/tests), no manual testing
   - [ ] I did not test this at all
 - I used AI assistance <!-- Select all that apply -->
