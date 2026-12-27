@@ -2,7 +2,7 @@
 
 # [Hi, we’re Buape](https://buape.com).
 
-We build bots and web apps for online communities. Founded in Mississippi, we work remotely with teammates around the world and share tools like our Discord as open source software.
+We build bots and web apps for online communities. Founded in Mississippi, we work remotely with teammates around the world and share tools, like our Discord API library, Carbon, as open source software to benefit the larger community.
 
 - [Kiai](https://kiai.app) — Customizable leveling and rewards for Discord servers.
 - [Warden](https://warden.watch) — Advanced Discord moderation bot, designed for communities that value infraction based moderation systems.
