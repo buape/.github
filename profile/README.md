@@ -1,4 +1,4 @@
-![Buape Studios banner](https://cdn.buape.com/buape_github_banner_16_9.png)
+![Buape Studios banner](https://cdn.buape.com/logo-lab/buape-github-banner-3-1.png)
 
 # [Hi, we’re Buape](https://buape.com).
 
