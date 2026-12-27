@@ -1,18 +1,19 @@
-<div align="center">
-<img width="256" height="256" src="https://cdn.buape.com/buape_circle.png" alt="Buape Studios Logo"></a>
-<h1>Welcome to Buape Studios!</h1>
-</div>
+![Buape Studios banner](https://cdn.buape.com/buape_github_banner_16_9.png)
 
-We're a development studio behind amazing products such as:
+# [Hi, we’re Buape](https://buape.com).
 
-- [Kiai](https://kiai.app), a leveling bot for Discord that Kiai makes leveling easy and customizable, so you can effortlessly customize your community's leveling system without wasting time.
+We build bots and web apps for online communities. Founded in Mississippi, we work remotely with teammates around the world and share tools like our Discord as open source software.
 
-- [KiaiMC](https://modrinth.com/plugin/kiaimc), a leveling integration for your Minecraft server to reward engagement within the server, powered by Kiai.
+- [Kiai](https://kiai.app) — Customizable leveling and rewards for Discord servers.
+- [Warden](https://warden.watch) — Advanced Discord moderation bot, designed for communities that value infraction based moderation systems.
+- [Message Kit](https://messagekit.app) — Build stunning & interactive Discord messages, using Discord's latest Components V2 architecture.
+- [Carbon](https://carbon.buape.com) — A TypeScript framework for Discord bots, built for serverless deployments and usable on traditional servers.
+- _Plus more. Head to our [repositories tab](https://github.com/orgs/buape/repositories) to see more of what we do._
 
-- [Carbon](https://carbon.buape.com), a powerful Typescript framework for creating Discord bots, designed for serverless, but powerful for all use cases.
+**Find us on GitHub:** [buape](https://github.com/buape) for active projects, [buapeops](https://github.com/buapeops) for some internal tooling, and [buapearchive](https://github.com/buapearchive) for retired projects. These are our only official GitHub organizations. Any other organization claiming to be Buape is impersonating us.
 
-And many more! Come visit us on Discord using the invite below:
+**Security:** We only accept security vulnerability reports through [Buape Studios Security Vulnerability Reporting](https://github.com/buape/security/security/advisories/new).
 
-[![](https://inv.bua.pe/sGmMRSyWXA)](https://discord.gg/sGmMRSyWXA)
+**Want to build with us?** If you believe you have talents beneficial to our team and projects, we'd love to hear from you. [Apply here](https://bua.pe/apply).
 
-
+[![Join the Buape Studios Discord](https://inv.bua.pe/sGmMRSyWXA)](https://discord.gg/sGmMRSyWXA)
