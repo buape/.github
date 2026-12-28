@@ -8,6 +8,7 @@ We build bots and web apps for online communities. Founded in Mississippi, we wo
 - [Warden](https://warden.watch) — Advanced Discord moderation bot, designed for communities that value infraction based moderation systems.
 - [Message Kit](https://messagekit.app) — Build stunning & interactive Discord messages, using Discord's latest Components V2 architecture.
 - [Carbon](https://carbon.buape.com) — A TypeScript framework for Discord bots, built for serverless deployments and usable on traditional servers.
+- [Slopbasher](https://slopbasher.buape.com) — A CLI tool to block AI slop from shipping in your project.
 - _Plus more. Head to our [repositories tab](https://github.com/orgs/buape/repositories) to see more of what we do._
 
 **Find us on GitHub:** [buape](https://github.com/buape) for active projects, [buapeops](https://github.com/buapeops) for some internal tooling, and [buapearchive](https://github.com/buapearchive) for retired projects. These are our only official GitHub organizations. Any other organization claiming to be Buape is impersonating us.
